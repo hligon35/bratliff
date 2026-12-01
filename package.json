@@ -24,12 +24,12 @@
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",
-    "jose": "^6.1.0"
+    "jose": "^6.2.18"
   },
   "devDependencies": {
     "dotenv": "^16.6.1",
     "typescript": "^5.9.2",
-    "wrangler": "^4.147.0"
+    "wrangler": "^4.169.0"
   },
   "overrides": {
     "miniflare": {
