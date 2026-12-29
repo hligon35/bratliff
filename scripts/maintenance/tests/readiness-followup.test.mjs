@@ -76,6 +76,62 @@ function forms(handler=()=>Response.json({id:'offline'})) {
   return {...f,worker,sent,submit,verified:()=>verified};
 }
 
+test('contact submissions independently notify the publisher and developer and confirm receipt to the sender', async () => {
+  const f=forms(), requestId=randomUUID();
+  f.env.CONTACT_NOTIFICATION_EMAILS=' publisher@example.org, DEVELOPER@example.org, Publisher@example.org ';
+  const response=await f.submit({requestId});
+  assert.equal(response.status,200);assert.equal((await response.json()).emailSent,true);
+  assert.deepEqual(f.sent.map(({message})=>message.to),[['publisher@example.org'],['developer@example.org'],['offline@example.org']]);
+  const notifications=f.sent.slice(0,2);
+  for(const {message} of notifications) {
+    assert.equal(message.reply_to,'offline@example.org');
+    assert.match(message.text,/Fixture only/);
+    assert.match(message.text,/Question/);
+  }
+  assert.equal(notifications[0].message.text,notifications[1].message.text);
+  assert.equal(new Set(f.sent.map(m=>m.key)).size,3);
+  assert.equal(count(f,'submission_email_deliveries'),3);
+  assert.equal((await f.submit({requestId})).status,200);
+  assert.equal(f.sent.length,3,'retrying the original form must not send another copy');
+});
+
+test('a failed publisher copy retries independently without repeating the developer copy or receipt', async () => {
+  let failed=false;
+  const f=forms(({message})=>message.to[0]==='publisher@example.org'&&!failed
+    ?(failed=true,new Response('temporary',{status:503})):Response.json({id:'offline'}));
+  f.env.CONTACT_NOTIFICATION_EMAILS='publisher@example.org,developer@example.org';
+  const response=await f.submit();
+  assert.equal(response.status,200);assert.equal((await response.json()).emailSent,false);
+  assert.equal(f.sent.length,3);
+  const original=f.sent.find(({message})=>message.to[0]==='publisher@example.org');
+  f.sqlite.exec("UPDATE submission_email_deliveries SET next_attempt_at=datetime('now','-1 minute') WHERE status='Pending'");
+  f.env.CONTACT_NOTIFICATION_EMAILS='changed@example.org';
+  await f.worker.review.processSubmissionEmails(f.env);
+  assert.equal(f.sent.length,4);
+  assert.deepEqual(f.sent[3],original,'a queued copy retains its recipient, content and idempotency key');
+  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM submission_email_deliveries WHERE status='Sent'").get().n,3);
+});
+
+test('invalid contact notification configuration cannot silently drop a recipient', async () => {
+  for(const value of ['publisher@example.org,invalid-address', ' , ']) {
+    const f=forms();f.env.CONTACT_NOTIFICATION_EMAILS=value;
+    assert.equal((await f.submit()).status,503);
+    assert.equal(count(f,'form_submissions'),0);
+    assert.equal(count(f,'submission_email_deliveries'),0);
+    assert.equal(f.sent.length,0);
+  }
+});
+
+test('contact copies do not change other forms or send publisher copies from sandbox', async () => {
+  const config=JSON.parse(readFileSync(path.join(root,'cloudflare/wrangler.jsonc'),'utf8'));
+  assert.deepEqual(config.vars.CONTACT_NOTIFICATION_EMAILS.split(','),['publisher@jackrabbitpunkinpublishing.com','hligon@getsparqd.com']);
+  assert.equal(config.env.sandbox.vars.CONTACT_NOTIFICATION_EMAILS,'hligon@getsparqd.com');
+  const f=forms();f.env.CONTACT_NOTIFICATION_EMAILS='publisher@example.org,developer@example.org';
+  const response=await f.submit({formType:'newsletter',consent:'yes'});
+  assert.equal(response.status,200);
+  assert.deepEqual(f.sent.map(({message})=>message.to),[['admin@example.org'],['offline@example.org']]);
+});
+
 test('concurrent distinct valid tokens create one submission and one notification pair', async () => {
   const f=forms();const responses=await Promise.all([f.submit(),f.submit()]);
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,429]);
