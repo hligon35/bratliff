@@ -3889,7 +3889,17 @@ async function buildSubmissionEmails(env: Env, formType: FormType, record: Retur
   const submitterEmail = record.email.toLowerCase();
   if (formType !== "bookNotification") {
     const adminMessage = buildAdminMessage(formType, record, firstUrlValue(env.SITE_URL));
-    messages.push({ to: env.ADMIN_NOTIFICATION_EMAIL, subject: adminMessage.subject, html: adminMessage.html, text: adminMessage.text, replyTo: isValidEmail(submitterEmail) ? submitterEmail : env.ADMIN_NOTIFICATION_EMAIL, fromName: "Jackrabbit Punkin Publishing Website" });
+    const recipients = formType === "contact"
+      ? [...new Set(String(env.CONTACT_NOTIFICATION_EMAILS || env.ADMIN_NOTIFICATION_EMAIL)
+          .split(",").map(email => email.trim().toLowerCase()).filter(Boolean))]
+      : [env.ADMIN_NOTIFICATION_EMAIL];
+    if (formType === "contact" && (!recipients.length || recipients.some(email => !isValidEmail(email)))) {
+      throw new HttpError(503, "Contact notification recipients are not configured correctly.");
+    }
+    // Each recipient gets its own frozen outbox job and independent delivery retry.
+    for (const to of recipients) {
+      messages.push({ to, subject: adminMessage.subject, html: adminMessage.html, text: adminMessage.text, replyTo: isValidEmail(submitterEmail) ? submitterEmail : env.ADMIN_NOTIFICATION_EMAIL, fromName: "Jackrabbit Punkin Publishing Website" });
+    }
   }
   if (isValidEmail(submitterEmail)) {
     const userMessage = buildUserMessage(formType, record, firstUrlValue(env.SITE_URL), await getUnsubscribeUrl(env, submitterEmail));
