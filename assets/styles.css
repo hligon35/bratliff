@@ -1058,6 +1058,9 @@ body[data-page="home"] .logo-placeholder {
   background: var(--purple-deep);
   color: rgba(255, 255, 255, 0.78);
 }
+.author-spotlight [hidden] {
+  display: none !important;
+}
 .author-spotlight h2 {
   color: var(--white);
 }
@@ -1091,8 +1094,8 @@ body[data-page="home"] .logo-placeholder {
 }
 .spotlight-visual img {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
+  object-fit: contain;
   border-radius: inherit;
 }
 .spotlight-visual.has-image {
@@ -1101,17 +1104,28 @@ body[data-page="home"] .logo-placeholder {
   box-shadow: none;
 }
 .spotlight-portrait {
-  aspect-ratio: 4 / 5;
-  border-radius: 50% 50% 4px 4px;
+  aspect-ratio: auto;
+  border-radius: 0;
 }
 .spotlight-book {
-  aspect-ratio: 2 / 3;
+  aspect-ratio: auto;
+}
+.spotlight-visual:not(.has-image) {
+  min-height: 160px;
 }
 .spotlight-copy {
   padding-block: 1rem;
 }
 .spotlight-copy h3 {
   color: var(--white);
+}
+.spotlight-book-heading {
+  margin: 1rem 0;
+  color: var(--gold-soft);
+  font-size: 1.1rem;
+}
+.spotlight-copy [data-featured-author-bio] strong {
+  color: var(--gold-soft);
 }
 .spotlight-copy p:last-child {
   margin-bottom: 0;
