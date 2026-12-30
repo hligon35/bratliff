@@ -1011,46 +1011,16 @@ function initFeaturedAuthor() {
   const section = document.querySelector("[data-featured-author]");
   if (!section) return;
 
-  const portraits = [
-    { src: "assets/icons/maleFeature.png", alt: "Featured male author" },
-    { src: "assets/icons/femaleFeature.png", alt: "Featured female author" },
-  ];
-  const portraitEl = section.querySelector("[data-featured-author-portrait]");
-  const portraitCaptionEl = section.querySelector("[data-featured-author-portrait-caption]");
-  const bookCoverEl = section.querySelector("[data-featured-author-book-cover]");
-  const bookTitleEl = section.querySelector("[data-featured-author-book-title]");
-  let portraitIndex = 0;
-
-  function showPortrait() {
-    if (!portraitEl) return;
-    const portrait = portraits[portraitIndex];
-    portraitEl.src = portrait.src;
-    portraitEl.alt = portrait.alt;
-    portraitEl.hidden = false;
-    portraitEl.closest(".spotlight-visual")?.classList.add("has-image");
-    if (portraitCaptionEl) portraitCaptionEl.hidden = true;
-  }
-
-  showPortrait();
-  window.setInterval(() => {
-    portraitIndex = (portraitIndex + 1) % portraits.length;
-    showPortrait();
-  }, 3000);
-
-  if (bookCoverEl) {
-    bookCoverEl.src = "assets/books/bookFeature.png";
-    bookCoverEl.alt = "Featured book cover";
-    bookCoverEl.hidden = false;
-    bookCoverEl.closest(".spotlight-visual")?.classList.add("has-image");
-  }
-  if (bookTitleEl) bookTitleEl.hidden = true;
+  // Keep the approved HTML feature visible while the publisher-managed feature loads.
+  // The attachment's real images must never be replaced by rotating placeholders.
   section.hidden = false;
 
   const apiBase = resolvePublicApiBase();
   fetch(`${apiBase}/api/authors/featured`, { cache: "no-store" })
     .then((response) => response.json())
     .then((data) => {
-      if (!data || !data.ok || !data.author) return;
+      if (!data || !data.ok || !data.author || !String(data.author.name || "").trim()) return;
+      if (/^spotlight coming soon$/i.test(data.author.name.trim())) return;
       renderFeaturedAuthor(section, data.author);
     })
     .catch(() => {});
@@ -1062,6 +1032,15 @@ function initFeaturedAuthor() {
     const bioEl = root.querySelector("[data-featured-author-bio]");
     const ctaEl = root.querySelector("[data-featured-author-cta]");
     const socialsEl = root.querySelector("[data-featured-author-socials]");
+
+    const bookHeadingEl = root.querySelector("[data-featured-author-book-heading]");
+    // A future published admin feature replaces the complete feature, including its artwork.
+    // Do not carry the PYRION title, photo, cover, or purchase link into another author's feature.
+    if (bookHeadingEl) bookHeadingEl.hidden = true;
+    renderImage("[data-featured-author-portrait]", "[data-featured-author-portrait-caption]",
+      author.portraitUrl, author.portraitAlt || author.name, "Author Photo");
+    renderImage("[data-featured-author-book-cover]", "[data-featured-author-book-title]",
+      author.bookImageUrl, author.bookImageAlt || `${author.name} book cover`, "Featured Book");
 
     if (nameEl) nameEl.textContent = author.name || "";
     if (titleEl) titleEl.textContent = author.title || "Featured Author";
@@ -1085,9 +1064,24 @@ function initFeaturedAuthor() {
       socialsEl.hidden = !socialsEl.children.length;
     }
     if (ctaEl) {
-      if (author.ctaLabel) ctaEl.textContent = author.ctaLabel;
-      if (author.ctaUrl) ctaEl.href = author.ctaUrl;
-      if (author.ctaLabel || author.ctaUrl) ctaEl.hidden = false;
+      const url = String(author.ctaUrl || author.websiteUrl || "").trim();
+      const validUrl = /^https?:\/\//i.test(url);
+      ctaEl.textContent = author.ctaLabel || "Visit author website";
+      if (validUrl) ctaEl.href = url;
+      else ctaEl.removeAttribute("href");
+      ctaEl.hidden = !validUrl;
+    }
+
+    function renderImage(imageSelector, captionSelector, url, alt, caption) {
+      const image = root.querySelector(imageSelector);
+      const label = root.querySelector(captionSelector);
+      if (!image) return;
+      if (url) image.src = url;
+      else image.removeAttribute("src");
+      image.alt = url ? alt : "";
+      image.hidden = !url;
+      image.closest(".spotlight-visual")?.classList.toggle("has-image", Boolean(url));
+      if (label) { label.textContent = caption; label.hidden = Boolean(url); }
     }
   }
 }
