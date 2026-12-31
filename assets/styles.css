@@ -2269,7 +2269,11 @@ body.document-viewer-open {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
+  flex-wrap: wrap;
   font-size: 0.78rem;
+}
+.developer-credit a {
+  text-decoration: underline;
 }
 
 @media (max-width: 1300px) and (min-width: 901px) {
