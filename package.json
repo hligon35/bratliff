@@ -23,13 +23,13 @@
     "catalog:check": "node scripts/build-published-catalog.mjs --check"
   },
   "dependencies": {
-    "@noble/hashes": "^2.4.0",
-    "jose": "^6.1.0"
+    "@noble/hashes": "^2.5.1",
+    "jose": "^6.3.1"
   },
   "devDependencies": {
     "dotenv": "^18.0.10",
     "typescript": "^5.9.2",
-    "wrangler": "^4.147.0"
+    "wrangler": "^4.177.0"
   },
   "overrides": {
     "miniflare": {
